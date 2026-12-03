@@ -8,6 +8,18 @@
 
 Kökeni (gdp-oyun): Tarayıcıda oynanan 3D drift + park + polis kovalamacası oyunu. Kurgusal Florida sahil şehri **Palmera City** (palmiyeler, kumsal, gün batımı, gece neon). Veloce GT ile caddede hızlan, el freniyle drift yapıp sarı çizgili park yerine park et (7 park oyunu) ya da polislerden kaç (Polisten Kaçış, Yaya Avı, Büyük Kaçış); çevrimiçi rekor tabloları. Ad, şehir, karakterler ve görsel tasarım tamamen özgün. gdp-oyun da `gta-oyun`'un sadeleştirilmiş kopyasıydı (yalnız Palmera City; Wild West, Isla Selva, Casablanca, uçuş çıkarıldı).
 
+## ▶ Kaldığımız yer (2026-12-03 oturum sonu) — yeni oturumda önce bunu oku
+- **Her şey eşit, son sürümde**: yerel = GitHub (`main`, son commit `ce3acb2` + bu not) = hosting (https://grm.trthabercanli.com/, 58 statik dosya md5 ile birebir doğrulandı) = APK **1.0.11 (versionCode 12)** (sitedeki `indir/GrandRaceMaster.apk`). Gönderilmemiş değişiklik yok.
+- **Oyun**: iki kişilik lig yarışı, 10 lig × 3 parkur (30 parkur), sahte rakipler, her 3. yarışta gizli zor rakip, rakip AI düzeltmeleri, telefonda hızlandırma. Ayrıntı: aşağıdaki "2026-12-03" bölümleri.
+- **Açık işler** (kullanıcı henüz seçmedi; öneri sırası):
+  1. Kullanıcı testi bekleniyor: rakip zorluğu (lig başına skill), 30 parkur, çarpışma sertliği, telefonda akıcılık (A03s). Geri bildirime göre ayar.
+  2. Telefona 1.0.11 kurulmadı (telefon bağlı değildi; kullanıcı siteden indirip kurabilir).
+  3. **2. aşama**: gerçek oyuncu eşleşmesi — Node.js WebSocket sunucusu, **VPS gerekir** (paylaşımlı PHP hostingte çalışmaz); sonuç sunucuda hesaplanınca hile açığı da kapanır (şu an botlu yarışta kazananı istemci bildiriyor).
+  4. Yerel db `test_lig1…10` test hesaplarını silmek (kullanıcıya sor).
+  5. İsteğe bağlı temizlik: missions.js, police.js, yaya kodu, eski CSS; kök dizindeki eski `gfa-oyun.md`, `öneriler.md` (gdp/gta'dan kalma, güncel değil — dokunulmadı).
+  6. Küçük: bina içi meydanlar (köşe kırpma), A03s solda siyah şerit.
+- **Yeni APK üretirken**: `AndroidManifest.xml` versionCode **13** / versionName 1.0.12; `APP_API` ortam değişkeni boş olmalı (gömülü adres kontrolü yukarıda); sonra `tools/yayin.ps1` ile yayin.zip; kullanıcı yükleyince canlıyla md5 karşılaştır.
+
 ## Çalıştırma
 - `grm-oyun` klasöründe: `php -S localhost:8081` → **http://localhost:8081** (ya da `baslat.bat`; port gdp-oyun'un 8080'iyle çakışmasın diye 8081). Açılan sayfa (`index.php`) oyun kartları + rekorlar + OYNA (giriş gerekir); oyun `oyun.php`. Yerel PostgreSQL (servis `postgresql-x64-18`, `C:/Program Files/PostgreSQL/18/bin/psql.exe`) çalışıyor olmalı.
 - **Veritabanı ayrı (2026-12-03): db `grandrace`** (kullanıcı postgres, `config.local.php`). Boş açıldı; tablolar ve bot rekorları ilk bağlantıda `server/db.php` ile kuruldu (128 bot oyuncu, park/kovalamaca botları). Gerçek hesap yok — kullanıcının hesabı (`hegne`) eski db `palmera`'da; burada yeniden kayıt olunmalı. gdp-oyun ve gta-oyun `palmera`'yı kullanmaya devam ediyor.
