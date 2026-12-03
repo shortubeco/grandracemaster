@@ -1,0 +1,29 @@
+# Ham model/doku paketleri (büyük, lisanslı) — oyun yalnız assets/web/ kullanır
+/assets/*
+!/assets/web/
+
+# Veritabanı şifresi — yerelde kalır
+/config.local.php
+
+# Yayın çıktısı (tools/yayin.ps1 üretir)
+/yayin/
+/yayin.zip
+
+# Dönüştürücü bağımlılıkları
+node_modules/
+
+# Veritabani disa aktarimi (oyuncu verisi, sifre �zetleri) � git'e girmez
+/*.sql
+
+
+# Canlı (hosting) veritabanı bilgileri — git'e girmez
+/config.local.canli.php
+
+# Eski bina verisi yedeği (32 MB, v2; tools/buildings/pack.mjs taşır)
+/tools/buildings/_eski/
+
+# Android APK derleme çıktısı (tools/apk/build.mjs); imza anahtarı zaten projenin dışında
+/tools/apk/build/
+/tools/apk/out/
+*.apk
+*.jks

@@ -1,0 +1,8 @@
+# Android uygulaması (tools/apk/build.mjs buraya kopyalar). Telefon tarayıcısı dosyayı APK olarak tanısın ve indirsin.
+AddType application/vnd.android.package-archive .apk
+<IfModule mod_headers.c>
+  <FilesMatch "\.apk$">
+    Header set Content-Disposition "attachment; filename=GrandRaceMaster.apk"
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
