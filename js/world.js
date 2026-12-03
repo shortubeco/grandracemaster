@@ -130,6 +130,8 @@ export function mergeGeoms(list) {
 // frustumCulled=false idi; telefonda (Galaxy A03s) her karede 315 palmiye + 812 lamba = ~175 bin üçgen boşuna çiziliyordu.)
 // Tek hücre çıkarsa InstancedMesh, yoksa Group döner (sahneye eklemek aynı). renderOrder her parçaya yazılır.
 const INST_CELL = 400;
+// telefonda yarış boyunca rotadan uzaktaki süs nesneleri gizlenir (World.keepNearRoute): her parçanın özgün dizisi saklanır
+const INST_ALL = [];
 export function instanced(geom, mat, list, { cast = false, receive = false, renderOrder = 0 } = {}) {
   const cells = new Map();
   for (const t of list) {
@@ -154,6 +156,10 @@ export function instanced(geom, mat, list, { cast = false, receive = false, rend
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     if (items.length) { m.computeBoundingSphere(); m.frustumCulled = true; } else m.frustumCulled = false;
     m.castShadow = cast; m.receiveShadow = receive; m.renderOrder = renderOrder;
+    if (items.length && !renderOrder) {   // havuzlar (renderOrder 1) hep görünür
+      m.userData.src = { mat: m.instanceMatrix.array.slice(), col: m.instanceColor ? m.instanceColor.array.slice() : null, xz: items.map((t) => [t.x, t.z]) };
+      INST_ALL.push(m);
+    }
     return m;
   });
   if (parts.length === 1) return parts[0];
@@ -575,10 +581,37 @@ export class World {
     });
     this.lightSources.push({ x, y, z, color: new THREE.Color(color), kind: 'neon', w: Math.min(10, height * 2) });
   }
-  // telefon (main.js, 0,25 sn'de bir): r metreden uzak neon tabelaları gizle (her biri ayrı çizim çağrısı)
+  // telefon (main.js, 0,25 sn'de bir): r metreden uzak neon tabelaları gizle (her biri ayrı çizim çağrısı); rotadan uzaktakiler hep gizli
   cullSigns(p, r) {
     const r2 = r * r;
-    for (const m of this.signMeshes || []) { const dx = m.position.x - p.x, dz = m.position.z - p.z; m.visible = dx * dx + dz * dz < r2; }
+    for (const m of this.signMeshes || []) { const dx = m.position.x - p.x, dz = m.position.z - p.z; m.visible = !m.userData.offRoute && dx * dx + dz * dz < r2; }
+  }
+  // telefon, yarış (2026-12-03, kullanıcı: "rota dışındaki lamba, palmiye ve tabelaları gizle"): rota çizgisine (pts: [[x,z]…])
+  // d metreden uzak örnekli süs nesneleri (lamba, palmiye, trafik ışığı, şemsiye) ve neon tabelalar çizilmez. pts null = hepsi geri gelir
+  keepNearRoute(pts, d) {
+    const d2 = d * d;
+    const near = (x, z) => {
+      if (!pts) return true;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[i + 1], ux = bx - ax, uz = bz - az, L2 = ux * ux + uz * uz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / L2)), dx = ax + ux * t - x, dz = az + uz * t - z;
+        if (dx * dx + dz * dz < d2) return true;
+      }
+      return false;
+    };
+    for (const m of INST_ALL) {
+      const S = m.userData.src, ma = m.instanceMatrix.array, ca = m.instanceColor?.array;
+      let n = 0;
+      S.xz.forEach(([x, z], i) => {
+        if (!near(x, z)) return;
+        ma.set(S.mat.subarray(i * 16, i * 16 + 16), n * 16);
+        if (ca && S.col) ca.set(S.col.subarray(i * 3, i * 3 + 3), n * 3);
+        n++;
+      });
+      m.count = n; m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = true; if (ca) m.instanceColor.needsUpdate = true;
+    }
+    for (const m of this.signMeshes || []) m.userData.offRoute = !near(m.position.x, m.position.z);
   }
   billboard(x, y, z, rotY, w, h, seed) {
     this.buildSignsDeferred = this.buildSignsDeferred || [];

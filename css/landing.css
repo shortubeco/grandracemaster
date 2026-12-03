@@ -180,3 +180,5 @@ a.play { text-decoration: none; display: inline-block; }
 .ltabs button.mine::after { content: " ★"; }
 .myrank { text-align: center; margin: 8px 0 0; color: #d9c9f0; }
 .myrank b { color: var(--cyan); }
+/* ana sayfa ekran görüntüleri (Ligler başlığının üstünde) */
+.shots.ekran { margin: 0 auto 34px; }

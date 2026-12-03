@@ -89,6 +89,10 @@ class Game {
     // telefon (2026-12-02, A03s ölçümü: 190 km/sa'te 32 yakın bina = 508k üçgen): tam model mesafesi 120 → 75 m, ötesi uzak görünüm kutusu
     if (this.world.city && TOUCH) this.world.city.nearDist = Math.min(this.world.city.nearDist, 75);
     this.env = new Environment(r, this.scene, this.world);
+    // telefon (2026-12-03, kullanıcı: "uzak binaları daha erken basit modele geçir, görüş mesafesini kısalt"): tam model 75 → 55 m,
+    // 450 m ötesindeki binalar çizilmez; kesilme görünmesin diye sis 1,8 kat. A03s, Kısa Kaçamak (rota dışı süs gizlemeyle birlikte,
+    // race.js keepNearRoute): 177 → 115 çizim, 307k → 143k üçgen, ~23 → ~30 kare/sn
+    if (this.world.city && TOUCH) { this.world.city.nearDist = 55; this.world.city.farDist = 450; this.env.fogScale = 1.8; }
     if (this.quality === 'medium') this.env.sunLight.shadow.mapSize.set(1024, 1024);
     if (this.quality === 'low') {   // düşük: oyuncunun çevresinde ±40 m, 1024² (yakın gölgeler yine net)
       const sh = this.env.sunLight.shadow, sc = sh.camera;

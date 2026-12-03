@@ -63,6 +63,12 @@ function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
 </section>
 
 <main>
+  <!-- oyundan 3 ekran görüntüsü (img/ekran/1–3.jpg, 1280×720; 2026-12-03, kullanıcı) -->
+  <div class="shots ekran">
+    <?php foreach ([1 => 'Rakibinle yan yana başla', 2 => 'Yan sokaklar konteynerlerle kapalı: rota ikiniz için aynı', 3 => 'Gece yarışında finişe son düzlük'] as $n => $cap): $f = __DIR__ . "/img/ekran/$n.jpg"; if (!is_file($f)) continue; ?>
+    <figure><img src="img/ekran/<?= $n ?>.jpg?v=<?= filemtime($f) ?>" alt="<?= h($cap) ?>" loading="lazy" width="1280" height="720"><figcaption><?= h($cap) ?></figcaption></figure>
+    <?php endforeach; ?>
+  </div>
   <h1>Ligler</h1>
   <?php if ($dbError): ?><p class="err">Lig tabloları şu an yüklenemedi.</p><?php endif; ?>
   <!-- 10 lig sekmesi: en alttan (Çaylak) en üste (Efsane); açık gelen oyuncunun ligi -->

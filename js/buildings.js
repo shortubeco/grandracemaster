@@ -129,6 +129,7 @@ export class CityBuildings {
     this.kit = kit;
     this.items = [];
     this.nearDist = 140;
+    this.farDist = Infinity;   // bu mesafenin ötesindeki binalar hiç çizilmez (telefon: main.js)
     this._frustum = new THREE.Frustum();
     this._pm = new THREE.Matrix4();
   }
@@ -296,7 +297,7 @@ export class CityBuildings {
     camera.updateMatrixWorld();
     this._pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this._frustum.setFromProjectionMatrix(this._pm);
-    const cp = camera.position, nd2 = this.nearDist * this.nearDist;
+    const cp = camera.position, nd2 = this.nearDist * this.nearDist, fd2 = this.farDist * this.farDist;
     let nearTris = 0;
     for (const kind of this.kit.kinds) {
       const K = this.byKind[kind];
@@ -307,6 +308,7 @@ export class CityBuildings {
         if (!this._frustum.intersectsSphere(s)) continue;
         const dx = s.center.x - cp.x, dy = s.center.y - cp.y, dz = s.center.z - cp.z;
         const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > fd2) continue;
         // arka cephe sade: kamera arkada ve biraz uzaktaysa uzak görünüm yeterli
         const behind = it.backPlain && d2 > 1600 && (cp.x - it.fx) * it.nx + (cp.z - it.fz) * it.nz < -2;
         if (d2 < nd2 && !behind) { it.mat.toArray(ma, n * 16); it.tint.toArray(ca, n * 3); n++; }

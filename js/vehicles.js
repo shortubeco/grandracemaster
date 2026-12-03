@@ -577,7 +577,8 @@ export class Vehicle {
           this.angVel += clamp(torque * 0.25, -3, 3);
           const imp = -vn;
           if (imp > 3) {
-            if (!this.ai || this.driver === 'player') this.damage((imp - 3) * (imp - 3) * 2.2 + imp * 4, game);
+            // yarış rakibi (fullDmg, race.js) oyuncuyla aynı kuralla hasar alır; trafik yapay zekâsı az
+            if (!this.ai || this.driver === 'player' || this.fullDmg) this.damage((imp - 3) * (imp - 3) * 2.2 + imp * 4, game);
             else this.damage((imp - 3) * 8, game);
             game.onVehicleImpact?.(this, imp, cc.x - hit.nx * cc.r, this.pos.y + 0.6, cc.z - hit.nz * cc.r, hit.nx, hit.nz);
           }

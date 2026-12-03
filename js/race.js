@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { clamp } from './util.js';
 import { Driver, nearestEdge, nearestNode } from './traffic.js';
+import { TOUCH } from './touch.js';
 
 // parkurlar (sunucuda aynı id'ler: server/db.php TRACKS, en kısa makul süreyle).
 // start: iki aracın ortası + yönü (h: 0 güney +z, π kuzey −z, π/2 doğu +x, −π/2 batı −x); araçlar şeritlere yan yana dizilir.
@@ -69,7 +70,8 @@ class RaceDriver extends Driver {
     this.race = race; this.skill = skill;
     // skill > 1: zor rakip (server/db.php hardSkill) — aracı da güçlü (begin), en yüksek hızı ve viraj hızı biraz daha fazla
     const s1 = Math.min(1, skill), boost = Math.max(1, skill);
-    this.vmax = (30 + 33 * s1) * boost; this.vt90 = (9.5 + 5 * s1) * (1 + (boost - 1) * 0.5); this.dec = 14 + 10 * s1;
+    this.vmax = (30 + 33 * s1) * boost; this.vt90 = (8.5 + 4 * s1) * (1 + (boost - 1) * 0.5); this.dec = 14 + 10 * s1;
+    // 90° viraj hızı 8,5 → 12,5 m/s (14,5'te geniş dönüp otoyolun karşı yönüne geçiyordu)
     this.checkT = 0; this.plan();
   }
   pickNext() { return this.to; }   // Driver kurucusu çağırır; rota plan()'da
@@ -84,13 +86,21 @@ class RaceDriver extends Driver {
     // son doğrultuda finişi 40 m geç (çizgiyi hızla geçsin), sonra dur
     const a = pts[pts.length - 2], dx = F.x - a[0], dz = F.z - a[1], L = Math.hypot(dx, dz) || 1;
     pts.push([F.x + dx / L * 40, F.z + dz / L * 40]);
-    // rota her parçada sağ şeride kaydırılır: otoyolda (yarı genişlik 10) ortadaki bariyerin sağı 2,8 m, diğer yollarda 1,6 m
+    // rota her parçada sağ şeride kaydırılır: otoyolda (yarı genişlik 10) kendi yönündeki iki şeridin ortası 5 m (2,8 m'de virajdan çıkarken ortadaki bariyerin başına çarpıyordu), diğer yollarda 1,6 m
     // (yolun tam ortası otoyolda beton bariyerin üstü: rakip ona çarpıp hurdaya dönüyordu). Viraj hızları açıya göre.
     const n = pts.length, vt = new Array(n).fill(this.vmax), off = [], dir = [];
     for (let i = 0; i < n - 1; i++) {
       let dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1]; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
       const m = nearestEdge(w, (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2, dx, dz);
-      dir.push([dx, dz]); off.push(m && m.hw >= 10 ? 2.8 : 1.6);
+      dir.push([dx, dz]); off.push(m && m.hw >= 10 ? 5 : 1.6);
+    }
+    // bulunduğu parçada kendi şeridinde kalır (yol ekseninden yana uzaklığı korunur), şerit ancak sonraki virajda değişir:
+    // başlangıçta sol şeritteki rakip hemen sağa geçip yanında duran oyuncuya bindiriyordu (2026-12-03, telefon testi:
+    // zor rakip oyuncuyu 125 m itip hurdaya çevirdi)
+    if (RT[k + 1]) {
+      const [ax, az] = RT[k], [bx, bz] = RT[k + 1], L0 = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / L0, uz = (bz - az) / L0;
+      const lat = (v.pos.x - ax) * -uz + (v.pos.z - az) * ux, hw = off[0] >= 5 ? 10 : 7;
+      off[0] = clamp(lat, -(hw - 1.5), hw - 1.5);
     }
     const out = pts.map((p) => p.slice());
     for (let i = 1; i < n; i++) {
@@ -99,7 +109,9 @@ class RaceDriver extends Driver {
       const [d2x, d2z] = dir[i], o2 = off[i];
       const th = Math.acos(clamp(d1x * d2x + d1z * d2z, -1, 1));
       if (th > 0.15) {
-        vt[i] = Math.min(this.vmax, this.vt90 * Math.sqrt((Math.PI / 2) / th));
+        // sağa dönüş (iç şerit, dar yarıçap) daha yavaş
+        const right = d1x * d2z - d1z * d2x > 0;
+        vt[i] = Math.min(this.vmax, this.vt90 * Math.sqrt((Math.PI / 2) / th) * (right ? 0.85 : 1));
         out[i][0] += -d1z * o1 - d2z * o2; out[i][1] += d1x * o1 + d2x * o2;   // iki kaydırılmış doğrunun kesişimi (90°)
       } else { const o = Math.max(o1, o2); out[i][0] += -d2z * o; out[i][1] += d2x * o; }
     }
@@ -123,6 +135,9 @@ class RaceDriver extends Driver {
     // çarpışmayla rotadan uzağa itildiyse bulunduğu yerden yeniden planla
     this.checkT -= dt;
     if (this.checkT <= 0) { this.checkT = 0.5; if (lat > 16) { this.plan(); return; } }
+    // bir yere sürtünerek uzun süre yavaş (ör. bariyer boyunca 10 km/sa): geri çekilip yeniden planla
+    this.slowT = v.speed < 3.5 && this.reverseT <= 0 ? (this.slowT || 0) + dt : 0;
+    if (this.slowT > 1.5) { this.slowT = 0; this.reverseT = 1.2; this.plan(); }
     // ileriye bakış noktası (hızla uzar)
     const sp = Math.max(0, v.forwardSpeed);
     let look = 6 + sp * 0.45, j = i, tt = clamp(t, 0, 1), tx = 0, tz = 0;
@@ -217,9 +232,9 @@ export class Race {
     const tr = TRACKS.find((t) => t.id === m.track) || TRACKS[0];
     const me = g.league.me, o = m.opponent;
     this.state = 'found';
-    const card = (name, lg, pts, wl, cls) => `<div class="vs-card ${cls}"><b>${esc(name)}</b><span>${esc(g.league.leagueName(lg))} Ligi · ${pts} puan</span><small>${wl}</small>${cls.includes('hard') ? '<i>ZOR RAKİP</i>' : ''}</div>`;
-    lb.querySelector('.lb-main').innerHTML = (o.hard ? `<div class="lb-found hard">ZOR RAKİP!</div><div class="lb-hardnote">Ligin en iyilerinden biri: her 3 yarışta bir karşına çıkar</div>` : `<div class="lb-found">RAKİP BULUNDU</div>`) +
-      `<div class="vs">${card(me.username, me.league, me.points, `${me.wins} G · ${me.losses} Y`, 'me')}<div class="vs-x">VS</div>${card(o.name, o.league, o.points, `${o.wins} G · ${o.losses} Y`, o.hard ? 'opp hard' : 'opp')}</div>` +
+    const card = (name, lg, pts, wl, cls) => `<div class="vs-card ${cls}"><b>${esc(name)}</b><span>${esc(g.league.leagueName(lg))} Ligi · ${pts} puan</span><small>${wl}</small></div>`;
+    lb.querySelector('.lb-main').innerHTML = `<div class="lb-found">RAKİP BULUNDU</div>` +   // zor rakip (her 3. yarış) ekranda belli edilmez (2026-12-03, kullanıcı)
+      `<div class="vs">${card(me.username, me.league, me.points, `${me.wins} G · ${me.losses} Y`, 'me')}<div class="vs-x">VS</div>${card(o.name, o.league, o.points, `${o.wins} G · ${o.losses} Y`, 'opp')}</div>` +
       `<div class="lb-track"><b>${esc(tr.name)}</b><span>${esc(tr.desc)}</span></div>`;
     g.audio?.jingle?.('cp');
     setTimeout(() => { if (this.state === 'found') { this.hideLobby(); this.begin(tr, m); } }, 2600);
@@ -231,6 +246,8 @@ export class Race {
     this.track = tr; this.raceId = m.id; this.opp = m.opponent;
     this.route = this.buildRoute(tr);
     this.placeBlocks();
+    // telefon: rotadan 35 m'den uzak süs nesneleri ve tabelalar yarış boyunca gizli (kare hızı)
+    if (TOUCH) w.keepNearRoute(this.route.pts, 35);
     // önceki araçlar
     if (P.vehicle) P.exitVehicle(true);
     for (const v of [this.car, this.bot, g.startCar]) if (v && g.vehicles.includes(v)) g.removeVehicle(v);
@@ -253,8 +270,10 @@ export class Race {
     if ((this.opp.skill ?? 0) > 1) this.bot.cfg = { ...this.bot.cfg, maxSpeed: this.bot.cfg.maxSpeed * this.opp.skill, accel: this.bot.cfg.accel * this.opp.skill };
     this.bot.ai = new RaceDriver(g, this.bot, this, this.opp.skill ?? 0.3);
     this.bot.driver = 'ai';
+    // 2026-12-03 (kullanıcı: "rakipte patlama özelliği yok sanırım, hep ben patlıyodum"): rakip de duvar çarpmasında oyuncu kadar hasar alır
+    this.bot.fullDmg = true; this.oppOut = false;
     this.bot.ai.hold = true;
-    this.addTag(this.bot, this.opp.name, this.opp.hard ? 'ZOR RAKİP' : g.league.leagueName(this.opp.league) + ' Ligi');
+    this.addTag(this.bot, this.opp.name, g.league.leagueName(this.opp.league) + ' Ligi');
     P.respawn(this.car.pos.x, this.car.pos.z, S.h); P.enterVehicle(this.car);
     g.cam.yaw = S.h; g.cam.pitch = 0.2; g._camInit = false;
     this.buildVisuals();
@@ -426,8 +445,11 @@ export class Race {
     x2.fillStyle = 'rgba(10,10,20,.85)'; x2.fillRect(96, 12, 320, 72);
     x2.fillStyle = '#ffd21a'; x2.font = 'bold 60px Arial, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText('FİNİŞ', 256, 50);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(span * 2 + 0.5, 1.8), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
-    banner.position.set(F.x, y + 6.4, F.z); banner.rotation.y = fAlongX ? Math.PI / 2 : 0; G.add(banner);
+    // sırt sırta iki yüz (tek çift yüzlü düzlemde arkadan bakınca yazı aynalı görünüyordu)
+    for (const back of [0, Math.PI]) {
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(span * 2 + 0.5, 1.8), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      banner.position.set(F.x, y + 6.4, F.z); banner.rotation.y = (fAlongX ? Math.PI / 2 : 0) + back; G.add(banner);
+    }
     // uzaktan görünen ışık sütunu (yaklaşınca solar)
     this.beamMat = new THREE.MeshBasicMaterial({ color: '#ffd21a', transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 90, 20, 1, true), this.beamMat);
@@ -446,8 +468,10 @@ export class Race {
       const t2 = c2.getContext('2d'); t2.fillStyle = 'rgba(10,10,20,.85)'; t2.fillRect(0, 0, 512, 128);
       t2.fillStyle = '#22e6ff'; t2.font = 'bold 76px Arial, sans-serif'; t2.textAlign = 'center'; t2.textBaseline = 'middle'; t2.fillText('↶ DÖNÜŞ', 256, 66);
       const tx2 = new THREE.CanvasTexture(c2); tx2.colorSpace = THREE.SRGBColorSpace;
-      const bn = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: tx2, side: THREE.DoubleSide, toneMapped: false }));
-      bn.position.set(T.x, ty + 5, T.z - 14); G.add(bn);
+      for (const back of [0, Math.PI]) {   // iki yüz (arkadan aynalı görünmesin)
+        const bn = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: tx2, toneMapped: false }));
+        bn.position.set(T.x, ty + 5, T.z - 14); bn.rotation.y = back; G.add(bn);
+      }
     }
     G.visible = true;
   }
@@ -500,7 +524,7 @@ export class Race {
       const n = Math.ceil(this.cd);
       if (n !== this.lastCount) {
         this.lastCount = n;
-        if (n > 0 && n <= 3) { g.hud.big(String(n), this.track.name + (this.opp.hard ? ' · ZOR RAKİP' : ''), '#ffd21a', 0.9); g.audio?.jingle?.('cp'); }
+        if (n > 0 && n <= 3) { g.hud.big(String(n), this.track.name, '#ffd21a', 0.9); g.audio?.jingle?.('cp'); }
       }
       if (this.cd <= 0) {
         this.state = 'run';
@@ -529,6 +553,8 @@ export class Race {
         if (g.missions.objective && ti >= 0) { g.missions.objective.path = P.slice(ti + 1, -1); g.missions.objective.from = P[ti]; g.hud.routeT = 0; }
       }
     }
+    // rakibin canı bitti: oyuncudaki gibi hemen patlar (yanarak sürmeye devam etmesin)
+    if (b.burning > 0 && !b.wrecked && !b.inWater) b.explode(g);
     // finiş: önce kim geçti
     const meX = this.crossed(v), oppX = this.crossed(b);
     if (meX && !this.wreckT) return this.finish(true);
@@ -547,6 +573,7 @@ export class Race {
     if (this.posT <= 0) {
       this.posT = 0.25;
       this.rem.me = this.remaining(v); this.rem.opp = b.wrecked || b.inWater ? Infinity : this.remaining(b);
+      if (!isFinite(this.rem.opp) && !this.oppOut) { this.oppOut = true; g.hud.big(b.inWater ? 'RAKİP DENİZE DÜŞTÜ!' : 'RAKİP PATLADI!', 'Finişe ulaş, yarış senin', '#ffb000', 2); }
       const first = this.rem.me <= this.rem.opp, gap = Math.abs(this.rem.opp - this.rem.me);
       this.dom.pos.innerHTML = `<b class="${first ? 'p1' : 'p2'}">${first ? '1.' : '2.'}</b><span>Finişe ${Math.round(this.rem.me)} m<br><small>${isFinite(this.rem.opp) ? `Rakip ${Math.round(gap)} m ${first ? 'geride' : 'önde'}` : 'Rakip yarış dışı'}</small></span>`;
     }
