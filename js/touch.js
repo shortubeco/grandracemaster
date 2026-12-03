@@ -95,14 +95,14 @@ export function setupTouch(game) {
   // Android uygulaması (tools/apk MainActivity): geri tuşu = ESC; uygulama arka plana geçince oyun duraklar
   window.__appBack = () => {
     if (!document.getElementById('applogin')?.classList.contains('hidden')) return;   // giriş penceresi: geri tuşu bir şey yapmaz
-    if (!document.getElementById('parkpick').classList.contains('hidden')) { document.getElementById('parkpick').classList.add('hidden'); return; }
     if (game.mapOpen) { input.pressed.add('KeyM'); return; }
     input.pressed.add('Escape');
   };
   window.__appPause = () => { releaseAll(); if (game.state === 'play' && !game.paused && !game.overOpen) game.setPaused(true); else game.audio?.ctx?.suspend?.(); };
 
-  // büyük harita: dokununca kapanır (M düğmesi haritanın altında kalır)
-  document.getElementById('bigmap').addEventListener('click', () => { if (game.mapOpen) input.pressed.add('KeyM'); });
+  // büyük harita: dokununca kapanır (M düğmesi haritanın altında kalır). Açtıktan sonraki 0,4 sn yok sayılır: M'ye dokunan
+  // parmak kalkınca tarayıcının ürettiği tıklama artık açılmış haritanın üstüne düşüyor, harita hemen kapanıyordu (2026-12-03, kullanıcı)
+  document.getElementById('bigmap').addEventListener('click', () => { if (game.mapOpen && performance.now() - (game.mapOpenedAt || 0) > 400) input.pressed.add('KeyM'); });
 
   // tarayıcıda: OYNA'ya basınca tam ekran + yatay (uygulamada gerek yok)
   if (!window.APP) document.getElementById('play').addEventListener('click', () => {

@@ -302,7 +302,6 @@ export class HUD {
     const g = this.game, c = this.bigCanvas, ctx = this.bctx;
     const W = c.clientWidth, H = c.clientHeight;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    document.querySelector('#bigmap .maphelp').textContent = 'Palmera City haritası · M ile kapat';
     const s = Math.min(W / MW, H / MH) * 0.95;
     const ox = (W - MW * s) / 2, oy = (H - MH * s) / 2;
     ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, W, H);
@@ -327,9 +326,7 @@ export class HUD {
     const P = g.player.pos, [pa, pb] = T(P.x, P.z);
     const hd = g.player.vehicle ? g.player.vehicle.heading : g.player.heading;
     playerTri(ctx, pa, pb, Math.atan2(Math.cos(hd), Math.sin(hd)) + Math.PI / 2, 1.35);
-    const labels = [['Şehir Merkezi', -40, -260], ['Otel Bölgesi', 140, -120], ['Palmera Beach', 250, 0], ['Liman', -150, 405], ['Havalimanı · Isla Faro', -250, 635], ['I-95 Otoyolu', -510, -100], ['Puente Coral', -420, 490], ['Eski Mahalle', -300, 0]];
-    ctx.font = 'italic 900 16px Georgia, serif'; ctx.textAlign = 'center';
-    for (const [t, x, z] of labels) { const [a, b] = T(x, z); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(t, a + 1, b + 1); ctx.fillStyle = '#ffd1ec'; ctx.fillText(t, a, b); }
+    // bölge adları ve başlık yazısı kaldırıldı (2026-12-03, kullanıcı: "kafa karıştırıyo"); kapatma: sağ üstteki ✕ (ya da M)
   }
 }
 // ikizkenar üçgen: tepe yerel -y yönünde, rot ile döndürülür

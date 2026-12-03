@@ -172,6 +172,8 @@ class Game {
       this.appHome();
     });
     // ESC → Yarıştan çık: yarış sürüyorsa yenilgi sayılır, lig ekranına döner
+    // büyük harita: sağ üstteki ✕ kapatır (M tuşuyla aynı; tıklama haritaya geçmesin: touch.js haritaya dokununca da kapatıyor)
+    $('mapclose').addEventListener('click', (e) => { e.stopPropagation(); if (this.mapOpen) this.input.pressed.add('KeyM'); });
     $('prestart').addEventListener('click', () => { this.setPaused(false); this.race.quit(); });
     $('psound').addEventListener('click', () => { this.soundOff = !this.soundOff; this.audio.setMasterMuted(this.soundOff); $('psound').textContent = this.soundOff ? 'Ses: Kapalı' : 'Ses: Açık'; });
     document.addEventListener('pointerlockchange', () => {
@@ -654,7 +656,7 @@ class Game {
   frame(dt, render) {
     const inp = this.input;
     if (this.state === 'play') {
-      if (inp.hit('KeyM')) { this.mapOpen = !this.mapOpen; $('bigmap').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) this.hud.drawBigMap(); }
+      if (inp.hit('KeyM')) { this.mapOpen = !this.mapOpen; this.mapOpenedAt = performance.now(); $('bigmap').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) this.hud.drawBigMap(); }
       if (inp.hit('KeyP')) this.setPaused(true);
     }
     if (this.mapOpen) { this.hud.update(0); this.input.endFrame(); if (render) this.composer.render(); return; }

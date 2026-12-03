@@ -130,8 +130,8 @@ window.ASSET_VER = <?= json_encode((object) $assetVer, JSON_UNESCAPED_SLASHES) ?
 </div>
 
 <div id="bigmap" class="hidden">
+  <button id="mapclose" type="button" aria-label="Haritayı kapat" title="Haritayı kapat">✕</button>
   <canvas id="bigmapcanvas"></canvas>
-  <div class="maphelp">Palmera City haritası · M ile kapat</div>
 </div>
 
 <div id="pause" class="hidden">

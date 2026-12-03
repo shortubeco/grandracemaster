@@ -386,3 +386,8 @@ body.touch #raceresult .rs-btns { margin-top: 8px; }
 }
 #lobby .lb-tracks { margin-top: 6px; font: 13px Arial, sans-serif; color: #b9aed6; }
 #lobby .lb-tracks b { color: var(--cyan); font-weight: 700; } #lobby .lb-tracks small { color: #8f84ad; }
+/* büyük haritayı kapatma düğmesi (sağ üst) */
+#mapclose { position: absolute; top: 14px; right: 18px; z-index: 2; width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(12, 8, 24, 0.85); color: #fff; font: 700 28px/1 Arial, sans-serif; cursor: pointer; box-shadow: 0 0 14px rgba(255, 63, 164, 0.5); }
+#mapclose:hover, #mapclose:active { background: var(--pink); border-color: #fff; }
+body.touch #mapclose { width: 60px; height: 60px; top: max(10px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
